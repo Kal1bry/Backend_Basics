@@ -62,6 +62,22 @@ class AuthService:
     async def logout(self, refresh_token: str) -> None:
         await self.redis.delete(f"{_REFRESH_PREFIX}{refresh_token}")
 
+    async def github_authorization_url(self) -> str:
+        return (
+            "https://github.com/login/oauth/authorize"
+            f"?client_id={settings.github_client_id}"
+            f"&redirect_uri={settings.github_redirect_uri}"
+            f"&scope=read:user user:email"
+        )
+
+    async def github_callback_redirect_url(self, code: str) -> str:
+        tokens = await self.github_login(code)
+        return (
+            f"{settings.frontend_url}/oauth/callback"
+            f"?access_token={tokens.access_token}"
+            f"&refresh_token={tokens.refresh_token}"
+        )
+
     async def github_login(self, code: str) -> TokenResponse:
         """Exchange GitHub code for user, create/fetch user, issue tokens."""
         # Exchange code for access token

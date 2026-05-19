@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import redis.asyncio as aioredis
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,6 +44,28 @@ async def get_current_user(
 
     user_repo = UserRepository(db)
     user = await user_repo.get_by_id(int(user_id))
+    if user is None:
+        raise credentials_exception
+    return user
+
+
+async def get_current_user_from_token_param(
+    _token: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+    )
+    try:
+        payload = decode_token(_token)
+        if payload.get("type") != "access":
+            raise credentials_exception
+        user_id = int(payload["sub"])
+    except (JWTError, ValueError):
+        raise credentials_exception
+
+    user = await UserRepository(db).get_by_id(user_id)
     if user is None:
         raise credentials_exception
     return user
